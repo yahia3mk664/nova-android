@@ -3,7 +3,8 @@ name: Build NOVA Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
@@ -15,7 +16,7 @@ jobs:
 
       - name: Extract Android project
         run: |
-          unzip -o NOVA_Android_Starter.zip -d .
+          unzip -o NOVA_Android_Starter.zip -d android-project
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -23,23 +24,23 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK
+      - name: Build NOVA APK
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          PROJECT_DIR=$(find android-project -name settings.gradle -type f -printf '%h\n' | head -n 1)
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: settings.gradle not found"
+            exit 1
+          fi
 
-      - name: Build APK
-        run: gradle assembleDebug
+          cd "$PROJECT_DIR"
+          gradle assembleDebug --stacktrace
 
-      - name: Save APK
+      - name: Upload NOVA APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: NOVA-Android-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: android-project/**/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
